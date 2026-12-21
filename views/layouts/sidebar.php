@@ -93,6 +93,9 @@ function nav_active(string $pageName, string $currentPage): string {
         <div>
             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-3 mb-2">Clinical Workspaces</div>
             <nav class="space-y-1">
+                <?php if (getenv('VERCEL')): ?>
+                <a href="/hospital/" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-teal-300 hover:bg-slate-800">Visit desk &amp; tokens</a>
+                <?php endif ?>
                 <a href="index.php?page=dashboard" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('dashboard', $currentPage) ?>">
                     <i class="fa-solid fa-chart-pie w-5 text-center"></i>
                     <span>Dashboard</span>

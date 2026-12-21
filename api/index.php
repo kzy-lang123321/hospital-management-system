@@ -9,6 +9,22 @@ $demoAssets = [
 ];
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 
+if ($path === '/hospital') {
+    header('Location: /hospital/');
+    exit;
+}
+if ($path === '/hospital/desk.css' || $path === '/hospital/desk.js') {
+    header('Content-Type: ' . ($path === '/hospital/desk.css' ? 'text/css' : 'text/javascript') . '; charset=utf-8');
+    readfile(__DIR__ . '/../lan/public/' . basename($path));
+    exit;
+}
+if ($path === '/hospital/') {
+    define('HOSTED_DESK', true);
+    require_once __DIR__ . '/../config/app.php';
+    require __DIR__ . '/../lan/public/index.php';
+    exit;
+}
+
 if ($path === '/demo' || $path === '/demo/') {
     header('Location: /demo/index.html');
     exit;
