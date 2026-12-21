@@ -28,9 +28,9 @@ const pages = {
   radiology: ['Radiology', ['doctor', 'lab'], [patient, field('scan', 'Scan'), field('result', 'Result'), status('Requested', 'Reported')]],
   blood: ['Blood Bank', ['lab'], [field('group', 'Blood group'), field('units', 'Units', 'number')]],
   insurance: ['Insurance', ['reception'], [patient, field('provider', 'Provider'), field('amount', 'Amount (PKR)', 'money'), status('Pending', 'Approved', 'Rejected')]],
-  reports: ['Reports', [], []],
+  reports: ['Reports', ['doctor', 'lab', 'reception'], []],
   settings: ['Settings', [], []],
-  audit: ['Audit Log', [], []]
+  audit: ['Audit Log', [], [field('time', 'Time'), field('role', 'Role'), field('message', 'Activity')]]
 };
 const $ = id => document.getElementById(id);
 const dialog = $('dialog');
@@ -130,7 +130,7 @@ function allowed(key) {
 }
 
 function canWrite(key) {
-  if (!allowed(key)) return false;
+  if (!allowed(key) || key === 'audit') return false;
   if (role === 'doctor' && ['patients', 'lab', 'radiology'].includes(key)) return false;
   return !(role === 'lab' && key === 'prescriptions');
 }
@@ -200,6 +200,12 @@ function dashboard() {
 
 function recordActions(key, record) {
   const actions = element('div', undefined, 'actions');
+  actions.append(button('Print', () => preview(key, [record])));
+  if (['patients', 'appointments'].includes(key) && canWrite('prescriptions')) {
+    const patientId = key === 'patients' ? record.id : record.patientId;
+    actions.append(button('Write Rx', () => editRecord('prescriptions', null, patientId)));
+    actions.append(button('Blank pad', () => preview('prescriptions', [{patientId, ...doctorDefaults()}])));
+  }
   if (canWrite(key)) {
     actions.append(button('Edit', () => editRecord(key, record)), button('Delete', () => removeRecord(key, record)));
   }
@@ -230,14 +236,15 @@ function render() {
   const heading = element('div', undefined, 'heading');
   heading.append(element('h1', pages[page]?.[0] ?? roles[role] + ' Dashboard'));
   content.replaceChildren(heading);
-  if (page === 'dashboard' || page === 'reports') {
+  if (page === 'reports') {
+    content.append(reportCenter());
+  } else if (page === 'dashboard') {
     content.append(dashboard());
   } else if (page === 'settings') {
     content.append(settings());
-  } else if (page === 'audit') {
-    content.append(table(['Time', 'Role', 'Activity'], state.audit.map(row => [row.time, row.role, row.message])));
   } else {
     const key = page;
+    heading.append(button('Print all', () => preview(key, state[key], true)));
     const fields = pages[key][2];
     if (canWrite(key)) heading.append(button('Add Record', () => editRecord(key), 'primary'));
     const headers = fields.map(spec => spec.label);
@@ -307,17 +314,23 @@ function control(spec, value) {
 function settings() {
   const form = element('form', undefined, 'panel');
   form.append(control(field('hospital', 'Hospital name'), state.hospital));
+  for (const spec of clinicFields) {
+    const label = control(spec, state[spec.name]);
+    label.lastChild.required = false;
+    form.append(label);
+  }
   formActions(form, 'Save Settings', false);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (role !== 'admin') return;
     const name = new FormData(form).get('hospital').trim();
-    if (name) change('Hospital settings saved.', next => { next.hospital = name; });
+    if (name) change('Hospital settings saved.', next => { next.hospital = name;
+      for (const spec of clinicFields) next[spec.name] = form.elements[spec.name].value.trim(); });
   });
   return form;
 }
 
-function editRecord(key, record) {
+function editRecord(key, record, patientId) {
   if (!canWrite(key)) return;
   const [title, , specs] = pages[key];
   // Dispensing is a distinct operation so changing a status cannot bypass stock accounting.
@@ -325,7 +338,14 @@ function editRecord(key, record) {
   const form = element('form');
   const error = element('p', '', 'error');
   error.setAttribute('role', 'alert');
-  fields.forEach(spec => form.append(control(spec, record?.[spec.name])));
+  const defaults = {patientId, date: today(), ...doctorDefaults(), ...record};
+  fields.forEach(spec => form.append(control(spec, defaults[spec.name])));
+  const extra = detailsFor(key);
+  for (const spec of extra) {
+    const label = control(spec, defaults[spec.name]);
+    label.lastChild.required = false;
+    form.append(label);
+  }
   form.append(error);
   formActions(form, 'Save Record');
   form.addEventListener('submit', event => {
@@ -340,6 +360,8 @@ function editRecord(key, record) {
       error.textContent = 'Complete every field.';
       return;
     }
+    for (const spec of extra) values[spec.name] = data.get(spec.name).trim();
+    let saved;
     if (key === 'departments' && state.departments.some(d => d.id !== record?.id && d.name.toLowerCase() === values.name.toLowerCase())) {
       error.textContent = 'That department already exists.';
       return;
@@ -350,16 +372,18 @@ function editRecord(key, record) {
     }
     dialog.close();
     change(record ? 'Record updated.' : 'Record added.', next => {
-      if (record) Object.assign(next[key].find(row => row.id === record.id), values);
+      if (record) saved = Object.assign(next[key].find(row => row.id === record.id), values);
       else {
         const entry = {id: id(), ...values};
         if (key === 'patients') entry.token = next.nextToken++;
         if (key === 'prescriptions') entry.status = 'Pending';
+        saved = entry;
         next[key].push(entry);
       }
       if (key === 'departments' && !record) next.tour.department = true;
       if (key === 'staff' && (!record || record.role !== values.role)) next.tour.staff = true;
     });
+    if (key === 'prescriptions') preview(key, [saved]);
   });
   showDialog((record ? 'Edit record · ' : 'Add record · ') + title, form, false);
 }
@@ -493,7 +517,12 @@ $('tour').addEventListener('toggle', () => {
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* In-memory fallback. */ }
   }
 });
-dialog.addEventListener('close', () => document.body.classList.remove('print-slip'));
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  document.body.classList.remove('print-slip', 'printing');
+  dialog.classList.remove('preview');
+  $('print-copy')?.remove();
+});
 window.addEventListener('storage', event => {
   if (event.key !== storageKey) return;
   if (dialog.open) dialog.close();
@@ -502,3 +531,177 @@ window.addEventListener('storage', event => {
   render();
 });
 render();
+
+const clinicFields = [field('address', 'Clinic address'), field('phone', 'Contact number')];
+
+function today() {
+  return new Date().toLocaleDateString('sv-SE');
+}
+
+function doctorDefaults() {
+  return {doctor: state.staff.find(person => person.role === 'doctor')?.name ?? '', date: today()};
+}
+
+function detailsFor(key) {
+  const date = field('date', 'Record date', 'date');
+  const diagnosis = field('diagnosis', 'Diagnosis');
+  const followUp = field('followUp', 'Follow-up', 'date');
+  if (key === 'patients') return [field('gender', 'Gender'), field('weight', 'Weight (kg)'), date];
+  if (key === 'prescriptions') return [
+    date, field('doctor', 'Doctor'), field('qualification', 'Qualifications'), diagnosis,
+    field('additional', 'Additional medicines and instructions', 'textarea'),
+    field('notes', 'Advice / investigations', 'textarea'), followUp
+  ];
+  if (key === 'lab' || key === 'radiology') return [
+    date, field('time', 'Collection time'), field('location', 'Location'), field('technician', 'Conducted by'),
+    field('reported', 'Result date', 'date'), field('units', 'Units'), field('range', 'Reference interval'),
+    diagnosis, field('notes', 'Interpretation / notes', 'textarea'), followUp
+  ];
+  return ['appointments', 'surgery', 'audit'].includes(key) ? [] : [date];
+}
+
+function recordPairs(key, row) {
+  const fields = [...pages[key][2], ...detailsFor(key)];
+  const pairs = fields.map(spec => [spec.label, format(spec, row[spec.name])]);
+  if (key === 'patients') pairs.unshift(['Token', token(row)]);
+  return pairs;
+}
+
+function facts(pairs) {
+  const grid = element('div', undefined, 'facts');
+  for (const [label, value] of pairs) {
+    const item = element('div');
+    item.append(element('small', label), element('div', value === 0 ? '0' : value || '____________'));
+    grid.append(item);
+  }
+  return grid;
+}
+
+function paper(title, subtitle) {
+  const sheet = element('article', undefined, 'sheet');
+  const banner = element('header');
+  banner.append(element('small', state.hospital), element('h2', title), element('div', subtitle));
+  sheet.append(banner);
+  return sheet;
+}
+
+function finishPaper(sheet) {
+  const footer = element('footer');
+  footer.append(element('strong', 'DEMO • Sample document'), element('span', [state.address, state.phone].filter(Boolean).join('  ·  ')));
+  sheet.append(footer);
+  return sheet;
+}
+
+function documentFor(key, row) {
+  const rx = key === 'prescriptions';
+  const lab = ['lab', 'radiology'].includes(key);
+  const person = state.patients.find(item => item.id === row.patientId);
+  const title = rx ? row.doctor || 'Doctor __________________' : pages[key][0];
+  const sheet = paper(title, rx ? [row.qualification, 'Prescription'].filter(Boolean).join('  ·  ') : 'Record copy');
+  if (person) sheet.append(facts([
+    ['Patient', person.name], ['Token', token(person)], ['Date', row.date],
+    ['Age', person.age], ['Gender', person.gender], ['Weight (kg)', person.weight]
+  ]));
+  if (rx) {
+    sheet.append(facts([['Diagnosis', row.diagnosis], ['Follow-up', row.followUp]]));
+    const writing = element('section', undefined, 'writing');
+    writing.append(element('h2', '℞'));
+    if (row.medicineId) {
+      writing.append(element('h3', format(pages.prescriptions[2][1], row.medicineId) + '  ·  Qty ' + row.quantity),
+        element('p', row.directions));
+    }
+    if (row.additional) writing.append(element('p', row.additional));
+    if (row.notes) writing.append(element('strong', 'Advice & investigations'), element('p', row.notes));
+    sheet.append(writing);
+  } else if (lab) {
+    sheet.append(facts([['Status', row.status], ['Location', row.location], ['Collection time', row.time],
+      ['Conducted by', row.technician], ['Result date', row.reported], ['Follow-up', row.followUp]]));
+    sheet.append(table(['Investigation', 'Result', 'Units', 'Reference interval'],
+      [[row.test || row.scan, row.result, row.units || '—', row.range || '—']]));
+    sheet.append(facts([['Diagnosis', row.diagnosis], ['Interpretation', row.notes]]));
+  } else {
+    sheet.append(facts(recordPairs(key, row).filter(([label]) => !person || !['Patient', 'Date', 'Record date'].includes(label))));
+  }
+  sheet.append(element('div', rx ? 'Doctor’s signature' : 'Authorized signature', 'signature'));
+  return finishPaper(sheet);
+}
+
+function preview(key, rows, register = false, filters = '') {
+  if (!allowed(key)) return;
+  if (!rows.length) return notify('No records to print.');
+  const box = element('div');
+  const toolbar = element('div', undefined, 'actions');
+  toolbar.append(button('Print / Save PDF', () => window.print(), 'primary'), button('Close', () => dialog.close()));
+  const pagesBox = element('div');
+  if (register) pagesBox.append(reportSheet(key, rows, filters));
+  else rows.forEach(row => pagesBox.append(documentFor(key, row)));
+  box.append(toolbar, pagesBox);
+  dialog.classList.add('preview');
+  document.body.classList.add('printing');
+  const copy = pagesBox.cloneNode(true);
+  copy.id = 'print-copy';
+  document.body.append(copy);
+  showDialog('Print preview', box, false);
+}
+
+function reportSheet(key, rows, filters) {
+  const sheet = paper(pages[key][0], 'Generated ' + today() + '  ·  ' + rows.length + ' records');
+  if (filters) sheet.append(element('p', filters));
+  const totals = [];
+  if (key === 'bills') {
+    for (const status of ['Paid', 'Unpaid']) {
+      const amount = rows.filter(row => row.status === status).reduce((sum, row) => sum + row.amount, 0);
+      totals.push([status, 'PKR ' + amount.toLocaleString()]);
+    }
+  } else {
+    for (const status of new Set(rows.map(row => row.status).filter(Boolean))) {
+      totals.push([status, rows.filter(row => row.status === status).length]);
+    }
+  }
+  if (totals.length) sheet.append(facts(totals));
+  const entries = rows.map(row => {
+    const pairs = recordPairs(key, row).filter(([, value]) => value || value === 0);
+    const [first, ...rest] = pairs;
+    return [first[1], rest.map(([label, value]) => label + ' — ' + value).join('\n')];
+  });
+  sheet.append(table([key === 'patients' ? 'Token' : pages[key][2][0].label, 'Details'], entries));
+  return finishPaper(sheet);
+}
+
+function reportCenter() {
+  const section = element('section');
+  const filters = element('div', undefined, 'panel filters');
+  const categories = Object.entries(pages).filter(([key, [, , fields]]) => fields.length && allowed(key));
+  const category = element('select');
+  category.setAttribute('aria-label', 'Report type');
+  for (const [key, [title]] of categories) category.add(new Option(title, key));
+  category.value = allowed('bills') ? 'bills' : categories[0][0];
+  const search = element('input');
+  search.placeholder = 'Search records';
+  search.setAttribute('aria-label', 'Search records');
+  const start = control(field('from', 'From', 'date'));
+  const end = control(field('to', 'Through', 'date'));
+  const result = element('div');
+  const print = button('Print report', () => preview(category.value, matches, true, description), 'primary');
+  let matches, description;
+  function refresh() {
+    const key = category.value;
+    const from = start.lastChild.value;
+    const to = end.lastChild.value;
+    const query = search.value.trim().toLowerCase();
+    start.hidden = end.hidden = key === 'audit';
+    description = [query && 'Search — ' + query, !start.hidden && from && 'From ' + from,
+      !end.hidden && to && 'Through ' + to].filter(Boolean).join('  ·  ');
+    matches = state[key].filter(row => {
+      if (!start.hidden && ((from && (!row.date || row.date < from)) || (to && (!row.date || row.date > to)))) return false;
+      return recordPairs(key, row).some(([, value]) => String(value ?? '').toLowerCase().includes(query));
+    });
+    print.disabled = !matches.length;
+    result.replaceChildren(matches.length ? reportSheet(key, matches, description) : element('p', 'No matching records.'));
+  }
+  filters.append(category, search, start, end, print);
+  filters.addEventListener('input', refresh);
+  section.append(filters, result);
+  refresh();
+  return section;
+}

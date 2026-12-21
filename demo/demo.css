@@ -32,3 +32,35 @@ fieldset{border:1px solid var(--line);border-radius:.45rem;display:grid;grid-tem
 fieldset legend{font-weight:600}.error{color:#991b1b;margin:0}
 @media(max-width:720px){.workspace{display:block}aside{padding:.7rem}.identity{padding:0 .25rem .45rem}nav{display:flex;overflow:auto}nav button{white-space:nowrap}.controls{gap:.35rem .55rem;padding:.55rem}.controls label{position:absolute;clip-path:inset(50%)}.login{margin-left:0}th,td{padding:.55rem}.panel{padding:.6rem}}
 @media print{body.print-slip .workspace,body.print-slip .controls,body.print-slip #tour,body.print-slip #toast,body.print-slip dialog .actions{display:none}body.print-slip dialog[open]{position:static;display:block;max-width:none;max-height:none;box-shadow:none;margin:0}body.print-slip dialog::backdrop{background:none}}
+
+.filters {display:flex;align-items:end;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem}
+.filters input {padding:.55rem;border:1px solid var(--line);border-radius:.5rem;font:inherit}
+.filters label input {display:block}
+.filters > * {max-width:100%;min-width:0}
+dialog.preview {width:55rem;max-width:95vw;background:#edf2f7}
+.preview .actions {position:sticky;top:0;background:#edf2f7;padding:.5rem 0;z-index:1}
+.sheet {background:white;padding:clamp(.8rem,3vw,2rem);color:#153553;overflow-wrap:anywhere;white-space:pre-wrap;margin:auto;max-width:52rem}
+.sheet header {border-left:8px solid #0d9488;border-bottom:2px solid #0d9488;background:linear-gradient(115deg,#ecfdf9 73%,#ccfbf1 73% 84%,#e6fffb 84%);padding:1rem;margin-bottom:1rem}
+.sheet h2 {font:700 1.8rem Georgia,serif;margin:.25rem 0}
+.sheet small {color:#115e59;text-transform:uppercase;font-weight:700;letter-spacing:.07em}
+.facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.8rem;margin:1rem 0}
+.facts > div {border-bottom:1px solid #b7cdd2;padding-bottom:.4rem;break-inside:avoid}
+.writing {min-height:105mm;padding:1rem 0}
+.writing h2 {font-size:3rem;color:#0f766e}
+.signature {width:11rem;max-width:100%;margin:3rem 0 1rem auto;border-top:1px solid;text-align:center;break-inside:avoid}
+.sheet footer {display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;border-top:3px solid #0f766e;padding-top:.7rem;font-size:.8rem;break-inside:avoid}
+.sheet .panel {border:0;padding:0;margin:1rem 0}
+#print-copy {display:none}
+@page {size:A4;margin:14mm}
+@media print {
+  body.printing > :not(#print-copy),body.printing dialog[open] {display:none!important}
+  body.printing dialog::backdrop {background:transparent}
+  body.printing #print-copy {display:block}
+  body.printing {background:white}
+  .sheet {padding:0;max-width:none;font-size:10pt;print-color-adjust:exact}
+  .sheet + .sheet {break-before:page}
+  .sheet .table-wrap {overflow:visible}
+  .sheet table {table-layout:fixed}
+  .sheet tr {break-inside:avoid}
+  .sheet th,.sheet td {padding:6pt}
+}
