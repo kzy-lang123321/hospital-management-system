@@ -110,6 +110,11 @@ $hProfile = hospital_profile();
                 </button>
             </form>
 
+            <a href="demo/index.html"
+               class="mt-5 block rounded-lg border border-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-teal-300 hover:bg-teal-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400">
+                Launch Live Demo
+            </a>
+
             <!-- Public Hospital Registration Portal Section -->
             <div class="mt-6 pt-5 border-t border-white/10 text-center space-y-3">
                 <p class="text-xs text-slate-300">New healthcare facility or hospital owner?</p>

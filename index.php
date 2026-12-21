@@ -3,6 +3,11 @@
  * Hospital Management System (HMS) - Root Front Controller & Router
  */
 
+if (($_GET['page'] ?? null) === 'demo' && !isset($_GET['action'])) {
+    header('Location: demo/index.html');
+    exit;
+}
+
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/core/Auth.php';
@@ -3060,7 +3065,7 @@ if ($action !== null) {
 // ----------------------------------------------------------------------------
 
 if ($page === 'login') {
-    if (Auth::check()) {
+    if (($_GET['view'] ?? null) !== 'login' && Auth::check()) {
         if (Auth::isDeveloper()) {
             header("Location: index.php?page=developer_dashboard");
         } else {
