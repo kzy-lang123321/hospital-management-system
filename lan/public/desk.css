@@ -29,3 +29,14 @@ footer { display:none }
   article h2::before { content:'℞  '; font-size:28pt }
   footer { text-align:right }
 }
+#visitQR {float:right;background:white;padding:10px;max-width:100%}
+.identity {display:flow-root}
+.identity .private {display:block;margin-top:.7rem}
+.board header {font-size:2rem;font-weight:700}
+.board section b {display:inline-block;font-size:clamp(2rem,6vw,5rem);margin:.5rem;padding:.5rem;background:#ecfdf5;color:#115e59;border-radius:14px}
+.board section:first-child {background:#064e4a;color:white}
+[dir=rtl] {font-family:"Nirmala UI",Tahoma,sans-serif;line-height:1.9}
+@media print {.identity .private {display:none!important}}
+.totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+.totals div {padding:16px;background:#effaf8;border-radius:12px}
+.totals strong {display:block;font-size:1.25rem;color:#115e59}

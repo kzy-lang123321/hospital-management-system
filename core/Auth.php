@@ -42,7 +42,7 @@ class Auth {
                 'email' => $user['email'],
                 'role_id' => (int)$user['role_id'],
                 'role_slug' => $user['role_slug'],
-                'role_name' => $user['role_name'],
+                'role_name' => $user['role_slug'] === 'hospital_owner' ? 'Hospital Owner' : $user['role_name'],
                 'department_id' => $user['department_id'] ? (int)$user['department_id'] : null,
                 'department_name' => $user['department_name'],
                 'designation' => $user['designation'],

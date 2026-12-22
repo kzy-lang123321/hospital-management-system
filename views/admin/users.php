@@ -9,7 +9,7 @@ $db = Database::getConnection();
 $hId = Tenant::id();
 
 $stmt = $db->prepare("
-    SELECT u.*, r.slug, r.role_name, d.department_name
+    SELECT u.*, r.slug, CASE WHEN r.slug='hospital_owner' THEN 'Hospital Owner' ELSE r.role_name END AS role_name, d.department_name
     FROM `users` u
     JOIN `roles` r ON u.role_id = r.id
     LEFT JOIN `departments` d ON u.department_id = d.id
@@ -19,7 +19,7 @@ $stmt = $db->prepare("
 $stmt->execute([$hId]);
 $users = $stmt->fetchAll();
 
-$roles = $db->query("SELECT * FROM `roles` WHERE slug NOT IN ('platform_admin','developer','super_admin') ORDER BY id ASC")->fetchAll();
+$roles = $db->query("SELECT id,slug,CASE WHEN slug='hospital_owner' THEN 'Hospital Owner' ELSE role_name END AS role_name FROM roles WHERE slug NOT IN ('platform_admin','developer','super_admin') ORDER BY id ASC")->fetchAll();
 $deptStmt = $db->prepare("SELECT * FROM `departments` WHERE hospital_id = ? ORDER BY department_name ASC");
 $deptStmt->execute([$hId]);
 $departments = $deptStmt->fetchAll();

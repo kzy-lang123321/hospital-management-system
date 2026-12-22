@@ -33,7 +33,11 @@ if ($action !== null) {
 
         if (Auth::attempt($username, $password)) {
             set_flash('success', 'Authenticated successfully. Welcome to ' . APP_NAME);
-            if (Auth::isDeveloper()) {
+            $returnToken = (int)($_SESSION['visit_return'] ?? 0);
+            unset($_SESSION['visit_return']);
+            if ($returnToken && !Auth::isDeveloper()) {
+                header('Location: /hospital/?token=' . $returnToken);
+            } elseif (Auth::isDeveloper()) {
                 header("Location: index.php?page=developer_dashboard");
             } elseif (Auth::isPlatformAdmin() && empty($_SESSION['platform_active_hospital_id'])) {
                 header("Location: index.php?page=platform_dashboard");

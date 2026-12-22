@@ -13,7 +13,7 @@ if ($path === '/hospital') {
     header('Location: /hospital/');
     exit;
 }
-if ($path === '/hospital/desk.css' || $path === '/hospital/desk.js') {
+if (in_array($path,['/hospital/desk.css','/hospital/desk.js','/hospital/qrcode.min.js'],true)) {
     header('Content-Type: ' . ($path === '/hospital/desk.css' ? 'text/css' : 'text/javascript') . '; charset=utf-8');
     readfile(__DIR__ . '/../lan/public/' . basename($path));
     exit;

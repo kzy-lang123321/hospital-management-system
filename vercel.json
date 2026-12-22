@@ -3,7 +3,7 @@
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.7.2",
-      "includeFiles": "{demo/**,lan/public/**,lan/visits.php,database/lan.sql}"
+      "includeFiles": "{demo/**,lan/public/**,lan/*.php,database/lan.sql}"
     }
   },
   "routes": [
