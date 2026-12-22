@@ -16,7 +16,7 @@ function staffNotifications(): array {
         if (!WorkspaceAccess::allows($module)) return [];
         $filter=' AND EXISTS (SELECT 1 FROM lan_entries e WHERE e.hospital_id=a.hospital_id AND e.appointment_id=a.id AND e.kind=?)';
         $args[]=$kind;
-    } elseif (!in_array($role,['doctor','nurse','receptionist','super_admin','hospital_admin','hospital_owner','cashier'],true)) return [];
+    } elseif (!in_array($role,['doctor','nurse','receptionist','super_admin','hospital_admin','cashier'],true)) return [];
     $stmt=Database::getConnection()->prepare("SELECT a.id,a.slot_time,a.status FROM appointments a
         WHERE a.hospital_id=? AND a.appointment_date=? AND a.status NOT IN ('Cancelled','No-Show') $filter ORDER BY a.id DESC LIMIT 30");
     $stmt->execute($args);

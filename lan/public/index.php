@@ -66,7 +66,7 @@ if ($actor) {
     }
     $hospital = (int)$staff['hospital_id'];
     $role = $staff['slug'];
-    $admin = in_array($role,['hospital_admin','hospital_owner','super_admin'],true);
+    $admin = in_array($role,['hospital_admin','super_admin'],true);
     if (defined('HOSTED_DESK')) {
         $exists = query("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='lan_entries'")->fetchColumn();
         if (!$exists && $role==='super_admin') {
@@ -108,7 +108,7 @@ if ($actor) {
     $date = $_GET['date'] ?? date('Y-m-d');
     if (!validDay($date)) $date = date('Y-m-d');
     $token = max(0, (int)($_GET['token'] ?? 0));
-    $rows = visits($hospital,$role,$actor,$token,$date);
+    $rows = $role === 'hospital_owner' ? [] : visits($hospital,$role,$actor,$token,$date);
     $visit = $token ? ($rows[0] ?? null) : null;
     if ($token && !$visit) {
         http_response_code(404);
@@ -206,8 +206,8 @@ if ($actor) {
 <a href="?display=1" target="_blank" rel="noopener">Waiting room</a>
 <?php if (defined('HOSTED_DESK')): ?><a href="/index.php?page=dashboard">Dashboard</a><?php endif ?><a href="./">Visit queue</a>
 <?php if ($manage): ?><a href="/index.php?page=users">Manage staff &amp; roles</a><?php endif ?>
-<form><input name="token" type="number" min="1" placeholder="Token number" aria-label="Token number" required>
-<button>Find token</button></form>
+<?php if ($role !== 'hospital_owner'): ?><form><input name="token" type="number" min="1" placeholder="Token number" aria-label="Token number" required>
+<button>Find token</button></form><?php endif ?>
 <?php if ($visit): ?><button id="print">Print token slip</button><?php endif ?></nav>
 <?php if (!$visit): ?>
 <?php if (defined('HOSTED_DESK')) operationsPanel($hospital,$manage,$booking,$role); ?>
@@ -236,7 +236,7 @@ $names=explode(' ',$source['patient_name'] ?? '',2);
 <button name="action" value="book">Book & generate token</button>
 </form></details>
 <?php endif ?>
-<section><form><label>Queue date<input type="date" name="date" value="<?=h($date)?>"></label><button>Show queue</button></form>
+<?php if ($role !== 'hospital_owner'): ?><section><form><label>Queue date<input type="date" name="date" value="<?=h($date)?>"></label><button>Show queue</button></form>
 <span id="network" role="status">Queue · refreshes every 5 seconds</span>
 <div id="queue">
 <?php if (!$rows): ?><p>No visits on this date.</p><?php endif ?>
@@ -244,7 +244,7 @@ $names=explode(' ',$source['patient_name'] ?? '',2);
 <a class="row" href="?token=<?=(int)$row['id']?>"><b>#<?=(int)$row['id']?></b>
 <span><?=h(substr($row['slot_time'],0,5))?></span><strong><?=h($row['first_name'].' '.$row['last_name'])?></strong>
 <span><?=h($row['doctor'])?></span><span><?=h($row['status'])?></span></a>
-<?php endforeach ?></div></section>
+<?php endforeach ?></div></section><?php endif ?>
 <?php else: ?>
 <section class="identity"><div id="visitQR" aria-label="Scan visit token"></div><h1>Token #<?=$token?></h1>
 <h2><?=h($visit['first_name'].' '.$visit['last_name'])?></h2>

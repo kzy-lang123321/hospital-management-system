@@ -56,6 +56,28 @@ $roleBadges = [
 ];
 ?>
 
+    <section class="rounded-2xl bg-white border border-slate-200 p-5">
+        <h3 class="font-semibold text-slate-800">Staff by role</h3>
+        <p class="text-sm text-slate-500 mb-4">Choose a role to add a team member. Doctors need a department to receive bookings.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+        <?php
+        $activeCounts = [];
+        foreach ($users as $person) {
+            if ($person['status'] !== 'Active') continue;
+            $key = $person['slug'];
+            $activeCounts[$key] = ($activeCounts[$key] ?? 0) + 1;
+        }
+        foreach ($roles as $roleOption):
+            $count = $activeCounts[$roleOption['slug']] ?? 0;
+        ?>
+            <button type="button" data-staff-role="<?=(int)$roleOption['id']?>" class="text-left rounded-xl border p-4 hover:border-teal-600">
+                <span class="float-right text-teal-700">+ Add</span>
+                <strong class="block text-sm"><?=htmlspecialchars($roleOption['role_name'])?></strong>
+                <span class="text-xs <?=$count?'text-teal-700':'text-slate-500'?>"><?=$count?> active</span>
+            </button>
+        <?php endforeach ?>
+        </div>
+    </section>
     <details class="border bg-white rounded-xl p-4">
         <summary class="font-semibold cursor-pointer">Change staff role and department</summary>
         <form action="index.php?action=assign_staff_role" method="post" class="flex flex-wrap gap-3 mt-4">
@@ -157,7 +179,7 @@ $roleBadges = [
 
 <!-- Add User Modal -->
 <div id="userModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
             <h3 class="font-bold text-slate-800 text-base">Add New Staff / Doctor Account</h3>
             <button onclick="document.getElementById('userModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
@@ -188,8 +210,9 @@ $roleBadges = [
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Role <span class="text-rose-500">*</span></label>
                     <select name="role_id" required class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-medical-500 font-semibold">
+                        <option value="">Choose role</option>
                         <?php foreach ($roles as $r): ?>
-                            <option value="<?= $r['id'] ?>"><?= htmlspecialchars($r['role_name']) ?></option>
+                            <option data-kind="<?=htmlspecialchars($r['slug'])?>" value="<?= $r['id'] ?>"><?= htmlspecialchars($r['role_name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -288,3 +311,24 @@ function openResetModal(userId, username, fullName) {
 }
 </script>
 
+
+<script>
+(() => {
+    const modal = document.getElementById('userModal');
+    const form = modal.querySelector('form');
+    const role = form.elements.role_id;
+    function updateDepartment() {
+        form.elements.department_id.required = role.selectedOptions[0]?.dataset.kind === 'doctor';
+    }
+    role.addEventListener('change', updateDepartment);
+    document.querySelectorAll('[data-staff-role]').forEach(button => {
+        button.addEventListener('click', () => {
+            form.reset();
+            role.value = button.dataset.staffRole;
+            updateDepartment();
+            modal.classList.remove('hidden');
+            form.elements.username.focus();
+        });
+    });
+})();
+</script>

@@ -1676,6 +1676,11 @@ if ($action !== null) {
             http_response_code(403);
             exit('Role unavailable.');
         }
+        if ($slug === 'doctor' && !$deptId) {
+            set_flash('danger','Choose a department so this doctor can receive appointments.');
+            header('Location: index.php?page=users');
+            exit;
+        }
         if ($deptId) {
             $department = $db->prepare('SELECT id FROM departments WHERE id=? AND hospital_id=?');
             $department->execute([$deptId,Tenant::id()]);
@@ -3224,7 +3229,7 @@ $routes = [
     'dashboard' => [
         'file' => 'views/dashboard/index.php', 
         'title' => 'Executive & Clinical Dashboard',
-        'roles' => ['super_admin', 'hospital_admin', 'doctor', 'nurse', 'pharmacist', 'lab_technician', 'radiologist', 'cashier', 'receptionist']
+        'roles' => ['super_admin', 'hospital_admin', 'hospital_owner', 'doctor', 'nurse', 'pharmacist', 'lab_technician', 'radiologist', 'cashier', 'receptionist']
     ],
     'patients' => [
         'file' => 'views/patients/index.php', 
@@ -3384,7 +3389,7 @@ if (!isset($routes[$page])) {
 }
 
 $targetRoute = $routes[$page];
-if ($page === 'dashboard' && !Auth::hasRole(['super_admin','hospital_admin','hospital_owner'])) {
+if ($page === 'dashboard' && Auth::role() !== 'super_admin') {
     $targetRoute['file'] = 'views/dashboard/staff.php';
     $targetRoute['title'] = 'My workspaces';
 }
