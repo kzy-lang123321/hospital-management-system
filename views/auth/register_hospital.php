@@ -40,6 +40,17 @@ $hProfile = hospital_profile();
         </div>
         <?php endif; ?>
 
+        <details class="bg-slate-900 border border-teal-700 rounded-xl p-5">
+            <summary class="cursor-pointer text-teal-300 font-semibold">Request a test workspace</summary>
+            <form method="post" action="index.php?action=public_register_hospital" class="grid gap-3 mt-4">
+                <?=csrf_field()?>
+                <input type="hidden" name="test_workspace" value="1">
+                <label>Workspace name<input name="hospital_name" required maxlength="100" class="block w-full rounded-lg p-3 bg-slate-800"></label>
+                <label>Admin password<input name="password" required type="password" minlength="12" autocomplete="new-password" class="block w-full rounded-lg p-3 bg-slate-800"></label>
+                <p>For sample data only. Save the application email and code shown after submission. Platform approval activates access.</p>
+                <button class="rounded-lg bg-teal-700 p-3">Request test workspace</button>
+            </form>
+        </details>
         <!-- Step Wizard Progress Bar -->
         <div class="bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
             <div class="grid grid-cols-3 gap-2 sm:gap-4 text-center">

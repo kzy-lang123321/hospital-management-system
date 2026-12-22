@@ -115,7 +115,7 @@ class Auth {
         }
         
         // Hospital Super Admin or Owner has full hospital module access (cannot access platform developer console)
-        if (in_array($currentRole, ['super_admin', 'hospital_owner'], true)) {
+        if ($currentRole === 'super_admin') {
             if (!in_array('developer', $allowedRoles, true) && !in_array('platform_admin', $allowedRoles, true)) {
                 return true;
             }
@@ -124,7 +124,25 @@ class Auth {
         return in_array($currentRole, $allowedRoles, true);
     }
 
+    public static function requireSuperAdmin(): void {
+        self::requireLogin();
+        if (self::role() !== 'super_admin') {
+            http_response_code(403);
+            exit('Only the hospital Super Admin can manage staff and access.');
+        }
+    }
+
     public static function requireLogin(): void {
+        static $checked = false;
+        if (!$checked && self::check()) {
+            $query = Database::getConnection()->prepare("SELECT r.slug,u.hospital_id FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.status='Active'");
+            $query->execute([self::id()]);
+            $current = $query->fetch();
+            if (!$current || $current['slug'] !== self::role() || (int)$current['hospital_id'] !== (int)self::user()['hospital_id']) {
+                self::logout();
+            }
+            $checked = true;
+        }
         if (!self::check()) {
             header("Location: index.php?page=login");
             exit;

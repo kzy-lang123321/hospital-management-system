@@ -19,7 +19,7 @@ $stmt = $db->prepare("
 $stmt->execute([$hId]);
 $users = $stmt->fetchAll();
 
-$roles = $db->query("SELECT * FROM `roles` WHERE slug NOT IN ('platform_admin','developer') ORDER BY id ASC")->fetchAll();
+$roles = $db->query("SELECT * FROM `roles` WHERE slug NOT IN ('platform_admin','developer','super_admin') ORDER BY id ASC")->fetchAll();
 $deptStmt = $db->prepare("SELECT * FROM `departments` WHERE hospital_id = ? ORDER BY department_name ASC");
 $deptStmt->execute([$hId]);
 $departments = $deptStmt->fetchAll();
@@ -35,14 +35,6 @@ $departments = $deptStmt->fetchAll();
             <p class="text-xs text-slate-500">Role-Based Access Control (RBAC) credentials and departmental assignments</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-            <a href="index.php?page=print_credentials" target="_blank" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg border border-slate-200 shadow-xs transition-colors flex items-center gap-2">
-                <i class="fa-solid fa-print text-slate-500"></i>
-                <span>Print Credentials Sheet</span>
-            </a>
-            <a href="index.php?action=download_credentials_pdf" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-lg shadow-xs transition-colors flex items-center gap-2">
-                <i class="fa-solid fa-file-pdf text-rose-400"></i>
-                <span>Download Credentials PDF</span>
-            </a>
             <button onclick="document.getElementById('userModal').classList.remove('hidden')" class="px-4 py-2 bg-medical-600 hover:bg-medical-700 text-white font-semibold text-xs rounded-lg shadow-sm transition-colors flex items-center gap-2">
                 <i class="fa-solid fa-user-plus"></i>
                 <span>Add Staff Account</span>
@@ -64,28 +56,22 @@ $roleBadges = [
 ];
 ?>
 
-    <!-- Quick Credentials & Role Reference Callout -->
-    <div class="bg-gradient-to-r from-medical-900 to-slate-900 text-white rounded-2xl p-4 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div class="space-y-1">
-            <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-medical-500/30 text-medical-200 border border-medical-400/30 font-mono">RBAC SECURITY MATRIX</span>
-                <span class="text-xs text-slate-300">Multi-User Account Governance Active</span>
-            </div>
-            <p class="text-xs text-slate-300">
-                Hospital department management accounts are active with name-based random passwords. Administrators can add new staff or reset passwords anytime using the <span class="text-amber-300 font-semibold"><i class="fa-solid fa-key"></i> Reset Key</span> action.
-            </p>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap text-[11px]">
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">🧪 Lab: @lab.usman</span>
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">💊 Pharm: @pharm.kamran</span>
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">🩻 Radio: @radio.farooq</span>
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">🩺 OPD: @dr.tariq</span>
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">🔪 OT: @dr.imran</span>
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">🏥 Ward: @nurse.fatima</span>
-            <span class="px-2 py-1 bg-white/10 rounded-lg text-slate-200 font-mono">💵 Cashier: @cashier.hassan</span>
-        </div>
-    </div>
-
+    <details class="border bg-white rounded-xl p-4">
+        <summary class="font-semibold cursor-pointer">Change staff role and department</summary>
+        <form action="index.php?action=assign_staff_role" method="post" class="flex flex-wrap gap-3 mt-4">
+            <?=csrf_field()?>
+            <?php foreach (['user_id'=>[$users,'full_name','Staff member'],'role_id'=>[$roles,'role_name','New role'],'department_id'=>[$departments,'department_name','Department']] as $name=>[$options,$field,$label]): ?>
+                <label><?= $label ?><select name="<?=$name?>" required class="block border p-2 rounded">
+                    <option value="">Select</option>
+                    <?php foreach ($options as $option):
+                        if (in_array($option['slug'] ?? '',['super_admin','developer','platform_admin'],true)) continue; ?>
+                    <option value="<?=(int)$option['id']?>"><?=htmlspecialchars($option[$field])?></option>
+                    <?php endforeach ?>
+                </select></label>
+            <?php endforeach ?>
+            <button class="bg-teal-700 text-white rounded px-4">Save assignment</button>
+        </form>
+    </details>
     <!-- Staff Directory Table -->
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -189,7 +175,7 @@ $roleBadges = [
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Password <span class="text-rose-500">*</span></label>
-                    <input type="password" name="password" required value="Admin@123" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-medical-500">
+                    <input type="password" name="password" required minlength="12" autocomplete="new-password" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-medical-500">
                 </div>
             </div>
 
@@ -276,7 +262,7 @@ $roleBadges = [
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">New Password <span class="text-rose-500">*</span></label>
-                <input type="password" name="new_password" id="reset_new_password" required minlength="6" placeholder="Enter new password (min 6 chars)" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-medical-500 font-mono">
+                <input type="password" name="new_password" id="reset_new_password" required minlength="12" placeholder="Enter new password (min 12 chars)" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-medical-500 font-mono">
                 <p class="text-[10px] text-slate-400 mt-1">Minimum 6 characters. Recommended: strong letters + numbers.</p>
             </div>
 

@@ -281,6 +281,11 @@ class RegistrationService {
         $db->beginTransaction();
 
         try {
+            $lock = $db->prepare('SELECT status FROM hospital_registration_requests WHERE id=? FOR UPDATE');
+            $lock->execute([$requestId]);
+            if (!in_array($lock->fetchColumn(), ['Pending Approval','Under Review'], true)) {
+                throw new RuntimeException('This application is no longer awaiting approval.');
+            }
             // 1. Generate hospital code
             $words = explode(' ', $req['hospital_name']);
             $code = '';
@@ -326,8 +331,9 @@ class RegistrationService {
             }
 
             // Assign Super Admin role (role_id = 1 or slug 'super_admin' / 'hospital_owner')
-            $rStmt = $db->query("SELECT id FROM `roles` WHERE slug IN ('super_admin', 'hospital_owner') ORDER BY id ASC LIMIT 1");
-            $ownerRoleId = (int)$rStmt->fetchColumn() ?: 1;
+            $rStmt = $db->query("SELECT id FROM `roles` WHERE slug='super_admin' LIMIT 1");
+            $ownerRoleId = (int)$rStmt->fetchColumn();
+            if (!$ownerRoleId) throw new RuntimeException('Super Admin role missing.');
 
             $insUser = $db->prepare("
                 INSERT INTO `users` (

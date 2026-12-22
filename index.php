@@ -78,7 +78,23 @@ if ($action !== null) {
         verify_csrf();
         require_once __DIR__ . '/core/RegistrationService.php';
 
-        $res = RegistrationService::submitRequest($_POST);
+        $registration = $_POST;
+        if (isset($_POST['test_workspace'])) {
+            $name = trim($_POST['hospital_name'] ?? '');
+            if ($name === '' || mb_strlen($name)>100) {
+                http_response_code(422);
+                exit('Enter a workspace name.');
+            }
+            $registration = [
+                'hospital_name'=>$name . ' (Test)', 'applicant_name'=>'Test administrator',
+                'applicant_email'=>'trial' . bin2hex(random_bytes(6)) . '@example.invalid',
+                'applicant_phone'=>'Unspecified', 'city'=>'Unspecified', 'address'=>'Test workspace',
+                'applicant_designation'=>'Test administrator', 'notes'=>'Sandbox request only. Use synthetic data.',
+                'password'=>$_POST['password'] ?? '', 'confirm_password'=>$_POST['password'] ?? '',
+                'modules'=>array_fill_keys(array_keys(WorkspaceAccess::MODULES),true)
+            ];
+        }
+        $res = RegistrationService::submitRequest($registration);
         if ($res['success']) {
             set_flash('success', "Your hospital registration request has been submitted! Tracking Code: {$res['tracking_code']}. Please save this tracking code.");
             header("Location: index.php?page=registration_status&code=" . urlencode($res['tracking_code']) . "&email=" . urlencode($res['applicant_email']));
@@ -112,6 +128,31 @@ if ($action !== null) {
     // ALL SUBSEQUENT ACTIONS REQUIRE AUTHENTICATION
     Auth::requireLogin();
     WorkspaceAccess::enforce($action);
+    if (in_array($action,['user_store','user_status_toggle','user_reset_password','staff_access','assign_staff_role','save_hospital_customization','settings_update','department_store','download_credentials_pdf'],true)) {
+        Auth::requireSuperAdmin();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $action==='download_credentials_pdf') {
+            http_response_code(405);
+            exit;
+        }
+    }
+    if ($action==='assign_staff_role') {
+        verify_csrf();
+        $target = (int)($_POST['user_id'] ?? 0);
+        $roleId = (int)($_POST['role_id'] ?? 0);
+        $deptId = (int)($_POST['department_id'] ?? 0);
+        $stmt = $db->prepare("UPDATE users u JOIN roles current_role ON current_role.id=u.role_id
+            JOIN roles next_role ON next_role.id=? JOIN departments d ON d.id=? AND d.hospital_id=u.hospital_id
+            SET u.role_id=next_role.id,u.department_id=d.id
+            WHERE u.hospital_id=? AND u.id=? AND current_role.slug NOT IN ('super_admin','developer','platform_admin')
+            AND next_role.slug IN ('doctor','nurse','pharmacist','cashier','lab_technician','receptionist','radiologist','hospital_admin','hospital_owner')");
+        $stmt->execute([$roleId,$deptId,Tenant::id(),$target]);
+        if ($stmt->rowCount()) {
+            AuditLogger::log('UPDATE','users',$target,null,['role_id'=>$roleId,'department_id'=>$deptId]);
+            set_flash('success','Roles updated. The staff member can sign in again.');
+        } else set_flash('info','No change to the staff assignment.');
+        header('Location: index.php?page=users');
+        exit;
+    }
     if ($action === 'patient_store' && !empty($_POST['book_appointment_now'])) WorkspaceAccess::enforce('appointments');
     if ($action === 'staff_access' && $_SERVER['REQUEST_METHOD'] === 'POST') WorkspaceAccess::save();
     if ($action === 'staff_notifications') {
@@ -1607,7 +1648,8 @@ if ($action !== null) {
         Auth::requireRole(['super_admin', 'hospital_admin', 'hospital_owner', 'platform_admin']);
 
         $username = clean_input($_POST['username'] ?? '');
-        $password = $_POST['password'] ?? 'Admin@123';
+        $password = $_POST['password'] ?? '';
+        if (strlen($password)<12) { http_response_code(422); exit('Use at least 12 characters.'); }
         $fullName = clean_input($_POST['full_name'] ?? '');
         $roleId = (int)($_POST['role_id'] ?? 3);
         $deptId = !empty($_POST['department_id']) ? (int)$_POST['department_id'] : null;
@@ -1625,7 +1667,7 @@ if ($action !== null) {
         $staffRole = $db->prepare("SELECT slug FROM roles WHERE id=?");
         $staffRole->execute([$roleId]);
         $slug = $staffRole->fetchColumn();
-        if (!$slug || in_array($slug, ['developer','platform_admin'],true)
+        if (!$slug || in_array($slug, ['super_admin','developer','platform_admin'],true)
             || (in_array($slug,['super_admin','hospital_owner'],true) && !Auth::isHospitalOwner() && !Auth::isPlatformAdmin())) {
             http_response_code(403);
             exit('Role unavailable.');
@@ -1704,11 +1746,8 @@ if ($action !== null) {
         Auth::requireRole(['super_admin', 'hospital_admin', 'hospital_owner', 'platform_admin']);
 
         $targetUserId = (int)($_POST['user_id'] ?? 0);
-        $newPassword = $_POST['new_password'] ?? 'Admin@123';
-
-        if (empty($newPassword)) {
-            $newPassword = 'Admin@123';
-        }
+        $newPassword = $_POST['new_password'] ?? '';
+        if (strlen($newPassword)<12) { http_response_code(422); exit('Use at least 12 characters.'); }
 
         $uStmt = $db->prepare("SELECT id, hospital_id, username, full_name FROM `users` WHERE `id` = ?");
         $uStmt->execute([$targetUserId]);
@@ -3142,6 +3181,11 @@ if ($page === 'registration_status') {
     exit;
 }
 
+if ($page==='print_credentials') {
+    http_response_code(410);
+    exit('Credential sheets have been retired.');
+}
+if (in_array($page,['users','hospital_customization','settings','audit_logs'],true)) Auth::requireSuperAdmin();
 if (Auth::check()) WorkspaceAccess::enforce($page);
 if ($page === 'print_credentials') {
     Auth::requireLogin();

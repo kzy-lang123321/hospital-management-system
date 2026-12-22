@@ -219,7 +219,7 @@ function nav_active(string $pageName, string $currentPage): string {
         </div>
 
         <!-- Administration & Facility Customization -->
-        <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'hospital_owner', 'platform_admin'])): ?>
+        <?php if (Auth::role()==='super_admin'): ?>
         <div>
             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-3 mb-2">Hospital Administration</div>
             <nav class="space-y-1">
