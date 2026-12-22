@@ -93,7 +93,7 @@ function nav_active(string $pageName, string $currentPage): string {
         <div>
             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-3 mb-2">Clinical Workspaces</div>
             <nav class="space-y-1">
-                <?php if (getenv('VERCEL')): ?>
+                <?php if (getenv('VERCEL') && WorkspaceAccess::allows('desk')): ?>
                 <a href="/hospital/" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-teal-300 hover:bg-slate-800">Visit desk &amp; tokens</a>
                 <?php endif ?>
                 <a href="index.php?page=dashboard" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('dashboard', $currentPage) ?>">
@@ -101,51 +101,51 @@ function nav_active(string $pageName, string $currentPage): string {
                     <span>Dashboard</span>
                 </a>
 
-                <a href="index.php?page=attendance" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('attendance', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('attendance') && Auth::hasRole($routes['attendance']['roles'])): ?><a href="index.php?page=attendance" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('attendance', $currentPage) ?>">
                     <i class="fa-solid fa-user-clock w-5 text-center text-teal-400"></i>
                     <span>Staff Attendance</span>
-                </a>
+                </a><?php endif ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'receptionist', 'doctor', 'nurse', 'cashier'])): ?>
-                <a href="index.php?page=patients" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('patients', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('patients') && Auth::hasRole($routes['patients']['roles'])): ?><a href="index.php?page=patients" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('patients', $currentPage) ?>">
                     <i class="fa-solid fa-user-injured w-5 text-center"></i>
                     <span>Patients (MRN)</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'receptionist', 'doctor'])): ?>
-                <a href="index.php?page=appointments" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('appointments', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('appointments') && Auth::hasRole($routes['appointments']['roles'])): ?><a href="index.php?page=appointments" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('appointments', $currentPage) ?>">
                     <i class="fa-solid fa-calendar-check w-5 text-center"></i>
                     <span>Appointments</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'doctor', 'nurse', 'receptionist'])): ?>
-                <a href="index.php?page=emergency" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('emergency', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('emergency') && Auth::hasRole($routes['emergency']['roles'])): ?><a href="index.php?page=emergency" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('emergency', $currentPage) ?>">
                     <i class="fa-solid fa-truck-medical w-5 text-center text-red-400"></i>
                     <span>Emergency & ER</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'doctor', 'nurse', 'receptionist'])): ?>
-                <a href="index.php?page=opd_consultation" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('opd_consultation', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('opd_consultation') && Auth::hasRole($routes['opd_consultation']['roles'])): ?><a href="index.php?page=opd_consultation" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('opd_consultation', $currentPage) ?>">
                     <i class="fa-solid fa-stethoscope w-5 text-center"></i>
                     <span>OPD Consultation</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'nurse', 'doctor', 'receptionist'])): ?>
-                <a href="index.php?page=ipd_beds" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('ipd_beds', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('ipd_beds') && Auth::hasRole($routes['ipd_beds']['roles'])): ?><a href="index.php?page=ipd_beds" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('ipd_beds', $currentPage) ?>">
                     <i class="fa-solid fa-bed-pulse w-5 text-center"></i>
                     <span>Wards & Bed Rack</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'doctor', 'nurse'])): ?>
-                <a href="index.php?page=ot" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('ot', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('ot') && Auth::hasRole($routes['ot']['roles'])): ?><a href="index.php?page=ot" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('ot', $currentPage) ?>">
                     <i class="fa-solid fa-syringe w-5 text-center text-teal-400"></i>
                     <span>Operation Theatre (OT)</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
             </nav>
         </div>
@@ -155,31 +155,31 @@ function nav_active(string $pageName, string $currentPage): string {
             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-3 mb-2">Ancillary Services</div>
             <nav class="space-y-1">
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'pharmacist', 'doctor'])): ?>
-                <a href="index.php?page=pharmacy" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('pharmacy', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('pharmacy') && Auth::hasRole($routes['pharmacy']['roles'])): ?><a href="index.php?page=pharmacy" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('pharmacy', $currentPage) ?>">
                     <i class="fa-solid fa-pills w-5 text-center"></i>
                     <span>Pharmacy &amp; Dispensary</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'lab_technician', 'doctor'])): ?>
-                <a href="index.php?page=laboratory" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('laboratory', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('laboratory') && Auth::hasRole($routes['laboratory']['roles'])): ?><a href="index.php?page=laboratory" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('laboratory', $currentPage) ?>">
                     <i class="fa-solid fa-flask-vial w-5 text-center"></i>
                     <span>Laboratory & Tests</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'radiologist', 'doctor', 'lab_technician', 'nurse'])): ?>
-                <a href="index.php?page=radiology" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('radiology', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('radiology') && Auth::hasRole($routes['radiology']['roles'])): ?><a href="index.php?page=radiology" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('radiology', $currentPage) ?>">
                     <i class="fa-solid fa-x-ray w-5 text-center text-indigo-400"></i>
                     <span>Radiology & PACS</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'doctor', 'lab_technician', 'nurse'])): ?>
-                <a href="index.php?page=blood_bank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('blood_bank', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('blood_bank') && Auth::hasRole($routes['blood_bank']['roles'])): ?><a href="index.php?page=blood_bank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('blood_bank', $currentPage) ?>">
                     <i class="fa-solid fa-droplet w-5 text-center text-rose-400"></i>
                     <span>Blood Bank</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
             </nav>
         </div>
@@ -189,31 +189,31 @@ function nav_active(string $pageName, string $currentPage): string {
             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-3 mb-2">Revenue & Operations</div>
             <nav class="space-y-1">
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'cashier'])): ?>
-                <a href="index.php?page=billing" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('billing', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('billing') && Auth::hasRole($routes['billing']['roles'])): ?><a href="index.php?page=billing" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('billing', $currentPage) ?>">
                     <i class="fa-solid fa-cash-register w-5 text-center"></i>
                     <span>Billing & Cashier</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'cashier', 'receptionist'])): ?>
-                <a href="index.php?page=insurance" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('insurance', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('insurance') && Auth::hasRole($routes['insurance']['roles'])): ?><a href="index.php?page=insurance" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('insurance', $currentPage) ?>">
                     <i class="fa-solid fa-file-shield w-5 text-center text-sky-400"></i>
                     <span>Insurance / TPA</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'pharmacist'])): ?>
-                <a href="index.php?page=inventory" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('inventory', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('inventory') && Auth::hasRole($routes['inventory']['roles'])): ?><a href="index.php?page=inventory" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('inventory', $currentPage) ?>">
                     <i class="fa-solid fa-boxes-packing w-5 text-center text-amber-400"></i>
                     <span>Central Stores</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
 
                 <?php if (Auth::hasRole(['super_admin', 'hospital_admin', 'cashier'])): ?>
-                <a href="index.php?page=reports" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('reports', $currentPage) ?>">
+                <?php if (WorkspaceAccess::allows('reports') && Auth::hasRole($routes['reports']['roles'])): ?><a href="index.php?page=reports" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all <?= nav_active('reports', $currentPage) ?>">
                     <i class="fa-solid fa-file-invoice-dollar w-5 text-center"></i>
                     <span>Financial Reports</span>
-                </a>
+                </a><?php endif ?>
                 <?php endif; ?>
             </nav>
         </div>

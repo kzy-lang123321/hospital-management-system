@@ -224,6 +224,8 @@ function recordActions(key, record) {
 function render() {
   if (!allowed(page)) page = 'dashboard';
   roleSelect.value = role;
+  const unread = demoAlerts().filter(item => !state.readAlerts?.[role]?.includes(item.id));
+  $('alerts').textContent = unread.length ? 'Notifications (' + unread.length + ')' : 'Notifications';
   $('setup').hidden = role !== 'admin';
   $('hospital').textContent = state.hospital;
   const staff = state.staff.find(person => person.role === role);
@@ -491,6 +493,39 @@ function quickSetup() {
   });
   showDialog('Quick Department & Role Setup', form, false);
 }
+
+function demoAlerts() {
+  const alerts = [];
+  for (const [key, status, label] of [
+    ['appointments', 'Queued', 'Waiting for consultation'],
+    ['lab', 'Requested', 'Lab request'],
+    ['prescriptions', 'Pending', 'Pending prescription'],
+    ['bills', 'Unpaid', 'Outstanding bill']
+  ]) {
+    if (!allowed(key)) continue;
+    for (const row of state[key].filter(item => item.status === status)) {
+      const person = state.patients.find(item => item.id === row.patientId);
+      if (person) alerts.push({id: row.id, key, label: token(person) + ' · ' + label});
+    }
+  }
+  return alerts;
+}
+
+$('alerts').addEventListener('click', () => {
+  const items = demoAlerts();
+  const panel = element('div', undefined, 'alert-list');
+  if (!items.length) panel.append(element('p', 'No pending tasks.'));
+  for (const item of items) {
+    panel.append(button(item.label, () => {
+      dialog.close();
+      openPage(item.key);
+    }));
+  }
+  state.readAlerts ??= {};
+  state.readAlerts[role] = items.map(item => item.id);
+  save(state);
+  showDialog('Notifications', panel);
+});
 
 templateEntries.forEach(([key, label]) => {
   const option = element('option', label);

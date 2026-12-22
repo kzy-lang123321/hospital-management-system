@@ -15,6 +15,7 @@ require_once __DIR__ . '/core/AuditLogger.php';
 
 $db = Database::getConnection();
 
+require_once __DIR__ . '/core/WorkspaceAccess.php';
 $action = $_GET['action'] ?? null;
 $page = $_GET['page'] ?? 'dashboard';
 
@@ -110,6 +111,21 @@ if ($action !== null) {
 
     // ALL SUBSEQUENT ACTIONS REQUIRE AUTHENTICATION
     Auth::requireLogin();
+    WorkspaceAccess::enforce($action);
+    if ($action === 'patient_store' && !empty($_POST['book_appointment_now'])) WorkspaceAccess::enforce('appointments');
+    if ($action === 'staff_access' && $_SERVER['REQUEST_METHOD'] === 'POST') WorkspaceAccess::save();
+    if ($action === 'staff_notifications') {
+        require_once __DIR__ . '/core/Notifications.php';
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        try {
+            echo json_encode(staffNotifications());
+        } catch (Throwable $e) {
+            http_response_code(503);
+            echo '{}';
+        }
+        exit;
+    }
 
     // ========================================================================
     // MULTI-TENANT & PLATFORM SUPER ADMIN ACTIONS
@@ -529,22 +545,30 @@ if ($action !== null) {
         $address = clean_input($_POST['address'] ?? '');
 
         // Module settings
-        $enabledModules = [];
+        $enabledModules = array_fill_keys(array_keys(WorkspaceAccess::MODULES),false);
         if (!empty($_POST['modules']) && is_array($_POST['modules'])) {
             foreach ($_POST['modules'] as $modKey => $val) {
-                $enabledModules[clean_input($modKey)] = true;
+                if (isset(WorkspaceAccess::MODULES[$modKey])) $enabledModules[$modKey] = true;
             }
         }
-        $modulesJson = json_encode($enabledModules);
-
         try {
+            $db->beginTransaction();
+            $lock = $db->prepare('SELECT * FROM hospital_profiles WHERE id=? FOR UPDATE');
+            $lock->execute([$targetId]);
+            $existing = $lock->fetch();
+            if (!$existing) throw new RuntimeException('Hospital unavailable.');
+            $previous = json_decode($existing['modules_enabled'] ?? '{}', true);
+            $enabledModules['_staff'] = $previous['_staff'] ?? [];
+            $modulesJson = json_encode($enabledModules, JSON_THROW_ON_ERROR);
+            if (array_key_exists('footer_notes', $existing)) {
+                $db->prepare('UPDATE hospital_profiles SET footer_notes=? WHERE id=?')->execute([$footerNotes,$targetId]);
+            }
             $stmt = $db->prepare("
                 UPDATE `hospital_profiles` SET
                     `hospital_name` = ?,
                     `hospital_code` = ?,
                     `tagline` = ?,
                     `theme_color` = ?,
-                    `footer_notes` = ?,
                     `mrn_prefix` = ?,
                     `invoice_prefix` = ?,
                     `currency_symbol` = ?,
@@ -559,12 +583,12 @@ if ($action !== null) {
                     `license_number` = ?,
                     `tax_number` = ?,
                     `address` = ?,
-                    `modules_enabled` = ?,
+                    modules_enabled = ?,
                     `updated_at` = NOW()
                 WHERE id = ?
             ");
             $stmt->execute([
-                $hospitalName, $hospitalCode, $tagline, $themeColor, $footerNotes,
+                $hospitalName, $hospitalCode, $tagline, $themeColor,
                 $mrnPrefix, $invPrefix, $currency, $taxRate, $dateFormat, $timeZone,
                 $phone, $emergencyHotline, $email, $city, $country,
                 $licenseNum, $taxNum, $address, $modulesJson,
@@ -577,10 +601,12 @@ if ($action !== null) {
                 'mrn_prefix' => $mrnPrefix
             ]);
 
+            $db->commit();
             set_flash('success', 'Hospital customization preferences saved successfully.');
             header("Location: index.php?page=hospital_customization&hospital_id=" . $targetId);
             exit;
         } catch (Exception $e) {
+            if ($db->inTransaction()) $db->rollBack();
             set_flash('danger', 'Failed to update hospital customization: ' . $e->getMessage());
             header("Location: index.php?page=hospital_customization&hospital_id=" . $targetId);
             exit;
@@ -1596,6 +1622,22 @@ if ($action !== null) {
             exit;
         }
 
+        $staffRole = $db->prepare("SELECT slug FROM roles WHERE id=?");
+        $staffRole->execute([$roleId]);
+        $slug = $staffRole->fetchColumn();
+        if (!$slug || in_array($slug, ['developer','platform_admin'],true)
+            || (in_array($slug,['super_admin','hospital_owner'],true) && !Auth::isHospitalOwner() && !Auth::isPlatformAdmin())) {
+            http_response_code(403);
+            exit('Role unavailable.');
+        }
+        if ($deptId) {
+            $department = $db->prepare('SELECT id FROM departments WHERE id=? AND hospital_id=?');
+            $department->execute([$deptId,Tenant::id()]);
+            if (!$department->fetchColumn()) {
+                http_response_code(403);
+                exit('Department unavailable.');
+            }
+        }
         // Duplicate username or email check
         $dupStmt = $db->prepare("SELECT id FROM `users` WHERE `username` = ? OR `email` = ? LIMIT 1");
         $dupStmt->execute([$username, $email]);
@@ -3100,6 +3142,7 @@ if ($page === 'registration_status') {
     exit;
 }
 
+if (Auth::check()) WorkspaceAccess::enforce($page);
 if ($page === 'print_credentials') {
     Auth::requireLogin();
     Auth::requireRole(['super_admin', 'hospital_admin']);
@@ -3293,6 +3336,10 @@ if (!isset($routes[$page])) {
 }
 
 $targetRoute = $routes[$page];
+if ($page === 'dashboard' && !Auth::hasRole(['super_admin','hospital_admin','hospital_owner'])) {
+    $targetRoute['file'] = 'views/dashboard/staff.php';
+    $targetRoute['title'] = 'My workspaces';
+}
 $pageTitle = $targetRoute['title'];
 
 // Enforce strict Role-Based Access Control (RBAC) per workspace

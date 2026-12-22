@@ -9,7 +9,7 @@ $db = Database::getConnection();
 $hId = Tenant::id();
 
 $stmt = $db->prepare("
-    SELECT u.*, r.role_name, d.department_name
+    SELECT u.*, r.slug, r.role_name, d.department_name
     FROM `users` u
     JOIN `roles` r ON u.role_id = r.id
     LEFT JOIN `departments` d ON u.department_id = d.id
@@ -19,7 +19,7 @@ $stmt = $db->prepare("
 $stmt->execute([$hId]);
 $users = $stmt->fetchAll();
 
-$roles = $db->query("SELECT * FROM `roles` WHERE slug NOT IN ('platform_admin') ORDER BY id ASC")->fetchAll();
+$roles = $db->query("SELECT * FROM `roles` WHERE slug NOT IN ('platform_admin','developer') ORDER BY id ASC")->fetchAll();
 $deptStmt = $db->prepare("SELECT * FROM `departments` WHERE hospital_id = ? ORDER BY department_name ASC");
 $deptStmt->execute([$hId]);
 $departments = $deptStmt->fetchAll();
@@ -27,6 +27,7 @@ $departments = $deptStmt->fetchAll();
 
 <div class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
 
+    <?php require __DIR__ . '/access.php'; ?>
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

@@ -64,3 +64,10 @@ dialog.preview {width:55rem;max-width:95vw;background:#edf2f7}
   .sheet tr {break-inside:avoid}
   .sheet th,.sheet td {padding:6pt}
 }
+.alert-list {display:grid;gap:.55rem;margin-bottom:1rem}
+.alert-list button {text-align:left;background:#f0fdfa;color:#134e4a;border-color:#99f6e4}
+.controls #alerts {background:#ccfbf1;color:#115e59;font-weight:600}
+.metric {border-radius:16px;text-align:left;box-shadow:0 4px 16px #12334808;padding:1.25rem}
+.metric strong {margin-top:.5rem;font-size:1.75rem}
+.identity {border-bottom:1px solid #334155;margin-bottom:.75rem}
+@media(max-width:720px) {.controls{font-size:.82rem}.controls button,.controls select,.login{padding:.35rem .5rem}.identity{margin-bottom:.25rem}}

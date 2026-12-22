@@ -17,7 +17,7 @@ $hProfile = hospital_profile();
     </div>
 
     <!-- Center: Universal Patient Search (Omni-Box) - Hidden for Developers (Strict Privacy) -->
-    <?php if (!Auth::isDeveloper()): ?>
+    <?php if (WorkspaceAccess::allows('patients') && Auth::hasRole($routes['patients']['roles'])): ?>
     <div class="hidden md:flex items-center flex-1 max-w-md mx-4">
         <form action="index.php" method="GET" class="w-full relative">
             <input type="hidden" name="page" value="patients">
@@ -57,7 +57,8 @@ $hProfile = hospital_profile();
         </div>
         <?php endif; ?>
 
-        <button type="button" id="workspaceOpen" class="workspace-tool" aria-haspopup="dialog" aria-controls="workspaceDialog" title="Find a workspace (Ctrl+K)">
+        <?php require __DIR__ . '/notifications.php'; ?>
+        <button type="button" id="workspaceOpen"  class="workspace-tool" aria-haspopup="dialog" aria-controls="workspaceDialog" title="Find a workspace (Ctrl+K)">
             <i class="fa-solid fa-compass" aria-hidden="true"></i> <span class="workspace-tool-label">Workspaces <kbd>Ctrl K</kbd></span>
         </button>
         <button type="button" id="workspaceReadable" class="workspace-tool" aria-pressed="false" title="Toggle larger text and roomier tables" aria-label="Larger text and roomier tables">Aa</button>
